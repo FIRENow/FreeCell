@@ -10,14 +10,18 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--uit);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;user-select:none;-webkit-user-select:none}
 .wrap{max-width:720px;margin:0 auto;padding:8px 6px 10px}
-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+header{margin-bottom:6px}
+.top1{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+.btns{display:flex;gap:6px}
+.btns button{flex:1;min-width:0;padding:8px 4px}
 h1{font-size:17px;margin:0}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 button{background:var(--ui);color:var(--uit);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer}
 button:disabled{opacity:.4}
 #auto{background:#f5b800;color:#111;font-weight:700;border-color:#f5b800}
 button[hidden]{display:none}
-.stat{font-size:14px;opacity:.9;padding:0 2px}
+.stat{font-size:14px;opacity:.9;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+#auto{width:100%;margin-top:6px}
 details{font-size:13px;opacity:.9;margin-bottom:6px;line-height:1.45}
 summary{cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;align-items:start}
@@ -37,15 +41,29 @@ summary{cursor:pointer}
 .ghost{position:fixed;z-index:999;pointer-events:none;opacity:.93}
 .ghost .card{box-shadow:0 6px 14px rgba(0,0,0,.5)}
 #msg{text-align:center;font-size:18px;font-weight:700;min-height:26px;margin-top:6px}
+.card.hintsrc{outline:3px solid #ffd54a;animation:hintpulse 1s ease-in-out infinite;z-index:40}
+.col.hintdst,.slot.hintdst,.card.hintdst{outline:3px dashed #ffd54a;outline-offset:2px;animation:hintpulse 1s ease-in-out infinite}
+@keyframes hintpulse{50%{outline-color:rgba(255,213,74,.2)}}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:990}
+body.flashing::after{animation:stuckflash .55s ease-in-out 3}
+@keyframes stuckflash{0%,100%{box-shadow:inset 0 0 0 0 rgba(255,70,70,0)}50%{box-shadow:inset 0 0 0 14px rgba(255,70,70,.65)}}
+#stuck{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:950;background:#b3261e;color:#fff;font-weight:700;padding:10px 14px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.45);text-align:center;max-width:92vw;font-size:14px}
+#stuck button{margin-left:8px}
+.col.rev{outline:2px dashed #c9a0ff;outline-offset:2px}
+#rev{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:900;background:#7c4dff;color:#fff;font-weight:700;border:0;padding:10px 16px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.col.drop,.slot.drop,.card.drop{outline:3px solid #fff;outline-offset:2px}
 </style></head><body><div class="wrap" id="wrap">
-<header><h1>♠ FreeCell</h1>
-<div class="bar"><span class="stat" id="stat"></span><button id="auto" hidden>Auto Complete</button><button id="undo">Undo</button><button id="reset">Reset</button><button id="new">New</button></div></header>
+<header><div class="top1"><h1>♠ FreeCell</h1><span class="stat" id="stat"></span></div>
+<div class="btns"><button id="hint">Hint</button><button id="undo">Undo</button><button id="reset">Reset</button><button id="new">New</button></div>
+<button id="auto" hidden>Auto Complete</button></header>
 <details><summary>How to play</summary>
-Move every card to the four foundations (top right), each built A → K in one suit. Free cells (top left) hold one card each. In the columns, place a card on a card one rank higher of the opposite colour (red on black, black on red). Several cards move together if they run down in order and alternate colours (like 8♥ 7♠ 6♦), as long as you have enough empty free cells and columns to make that move one card at a time: (empty cells + 1) × 2 per empty column. Any card or run can go in an empty column. Drag a card, or tap it and tap the destination (valid spots get a green outline). Tap a selected card again (or double-click it) to send it to its foundation, or to the first empty free cell if it can't go to a foundation.
+Move every card to the four foundations (top right), each built A → K in one suit. Free cells (top left) hold one card each. In the columns, place a card on a card one rank higher of the opposite colour (red on black, black on red). Several cards move together if they run down in order and alternate colours (like 8♥ 7♠ 6♦), as long as you have enough empty free cells and columns to make that move one card at a time: (empty cells + 1) × 2 per empty column. Any card or run can go in an empty column. Drag a card, or tap it and tap the destination (valid spots get a green outline). Tap a selected card again (or double-click it) to send it to its foundation, or to the first empty free cell if it can't go to a foundation. Reverse moves: you can also pick up an ascending alternating-colour tower (like 4♣ under 5♥) and move it onto a card where flipping it makes a legal run (like a 6♠). The cards go one at a time, exposed card first, so it needs no free cells. Purple outlines and the purple Reverse button show where it can go.
 </details>
 <div class="grid top" id="top"></div>
 <div class="grid" id="cols"></div>
 <div id="msg"></div></div>
+<button id="rev" hidden></button>
+<div id="stuck" hidden><span id="stuckTxt"></span><button id="stuckUndo">Undo</button></div>
 <script>
 /* ---------- CONFIG ---------- */
 const SUITS={S:{sym:'♠',red:false},H:{sym:'♥',red:true},D:{sym:'♦',red:true},C:{sym:'♣',red:false}};
@@ -80,10 +98,10 @@ function newGame(){
   shuffle(deck);
   S={cols:Array.from({length:CONFIG.columns},()=>[]),free:Array(CONFIG.freeCells).fill(null),found:ORDER.map(()=>[])};
   deck.forEach((c,i)=>S.cols[i%CONFIG.columns].push(c));
-  initial=JSON.stringify(S);sel=null;hist=[];clicks=0;$('msg').textContent='';render();
+  initial=JSON.stringify(S);sel=null;hist=[];clicks=0;stamp++;$('msg').textContent='';render();
 }
-const snap=()=>{hist.push(JSON.stringify(S));clicks++};
-function undo(){if(!hist.length||autoTimer)return;S=JSON.parse(hist.pop());clicks++;sel=null;$('msg').textContent='';render()}
+const snap=()=>{hist.push(JSON.stringify(S));clicks++;stamp++};
+function undo(){if(!hist.length||autoTimer)return;stamp++;S=JSON.parse(hist.pop());clicks++;sel=null;$('msg').textContent='';render()}
 function selCards(s=sel){
   if(!s)return[];
   if(s.t=='col')return S.cols[s.c].slice(s.i);
@@ -109,6 +127,21 @@ function colCheck(c){ // 'ok' | 'limit' | 'no'
   return m.length<=maxMove(!top)?'ok':'limit';
 }
 function canFree(k){return selCards().length==1&&!S.free[k]&&!(sel.t=='free'&&sel.k==k)}
+/* ----- Reverse moves: an ascending alternating-colour tower can move exposed-card-first onto a card it would then stack on ----- */
+function revRunOk(cards){return cards.length>1&&Rules.validRun([...cards].reverse())}
+function pickable(c,i){const s=S.cols[c].slice(i);return Rules.validRun(s)||revRunOk(s)}
+function revCheck(c){ // 'ok' | 'no'. Needs no free cells: each card goes straight onto the previous one
+  if(!sel||sel.t!='col'||sel.c==c)return 'no';
+  const m=selCards();if(!revRunOk(m))return 'no';
+  const col=S.cols[c];
+  return Rules.canStack(m[m.length-1],col[col.length-1])?'ok':'no';
+}
+function tryReverse(c){if(revCheck(c)!='ok')return false;snap();const m=removeSel();S.cols[c].push(...m.reverse());sel=null;return true}
+function revBest(){ // best column for the one-click Reverse button: a matching card first, else an empty column
+  if(autoTimer||!sel||sel.t!='col')return -1;
+  const ok=S.cols.map((_,c)=>c).filter(c=>revCheck(c)=='ok');
+  return ok.find(c=>S.cols[c].length)??(ok.length?ok[0]:-1);
+}
 function canFound(f){
   const m=selCards();if(m.length!=1)return false;
   if(sel.t=='found'&&sel.f==f)return false;
@@ -131,7 +164,7 @@ function autoFound(){
   const f=ORDER.indexOf(m[0].suit);
   return canFound(f)&&(moveTo('found',f),true);
 }
-function flash(t){const m=$('msg');m.textContent=t;clearTimeout(flash.h);flash.h=setTimeout(()=>{if(!m.textContent.startsWith('🎉'))m.textContent=''},1600)}
+function flash(t,ms=1600){const m=$('msg');m.textContent=t;clearTimeout(flash.h);flash.h=setTimeout(()=>{if(!m.textContent.startsWith('🎉'))m.textContent=''},ms)}
 function autoFree(){ // send a single selected card to the first empty free cell (top left)
   const m=selCards();if(m.length!=1||sel.t=='free')return false;
   const k=S.free.findIndex(x=>!x);if(k<0)return false;
@@ -144,12 +177,13 @@ function tap(n){ // n={t:'col',c,i}|{t:'free',k}|{t:'found',f}
     if(n.t=='col'){
       const r=colCheck(n.c);
       if(r=='ok'){moveTo('col',n.c);return finish()}
-      if(r=='limit'){flash('Not enough free cells or empty columns for that many cards');return finish()}
+      if(r=='limit'){flash(limitMsg(n.c),3800);return finish()}
+      if(revCheck(n.c)=='ok'){const k=selCards().length;tryReverse(n.c);flash(`Moved ${k} cards in reverse (order flipped).`,2200);return finish()}
     }else if(tryDrop(n.t,n.t=='free'?n.k:n.f))return finish();
   }
   if(sameSel(sel,n)){if(!autoFound()&&!autoFree())sel=null;return finish()}
   let ok=false;
-  if(n.t=='col')ok=n.i>=0&&Rules.validRun(S.cols[n.c].slice(n.i));
+  if(n.t=='col')ok=n.i>=0&&pickable(n.c,n.i);
   if(n.t=='free')ok=!!S.free[n.k];
   if(n.t=='found')ok=CONFIG.foundationPullback&&S.found[n.f].length>0;
   const had=sel;sel=ok?n:null;
@@ -169,25 +203,26 @@ function cardEl(c,extra=''){
 }
 function slotEl(txt=''){const d=document.createElement('div');d.className='slot';d.textContent=txt;return d}
 function buildTop(){
-  const T=$('top');T.innerHTML='';
+  const T=$('top');T.innerHTML='';const hh=curHint();
   S.free.forEach((c,k)=>{
     let el=c?cardEl(c,' rel'+(sel&&sel.t=='free'&&sel.k==k?' sel':'')):slotEl();
-    el.dataset.free=k;if(c)el.dataset.n=JSON.stringify({t:'free',k});
+    el.dataset.free=k;if(hh&&hh.src&&hh.src.t=='free'&&hh.src.k==k)el.classList.add('hintsrc');if(hh&&hh.dst&&hh.dst.k=='free'&&hh.dst.i==k)el.classList.add('hintdst');if(c)el.dataset.n=JSON.stringify({t:'free',k});
     if(sel&&canFree(k))el.classList.add('ok');
     el.onclick=()=>tap({t:'free',k});T.appendChild(el);
   });
   S.found.forEach((f,i)=>{
     const top=f[f.length-1];
     let el=top?cardEl(top,' rel'+(sel&&sel.t=='found'&&sel.f==i?' sel':'')):slotEl(SUITS[ORDER[i]].sym);
-    el.dataset.found=i;if(top&&CONFIG.foundationPullback)el.dataset.n=JSON.stringify({t:'found',f:i});
+    el.dataset.found=i;if(hh&&hh.dst&&hh.dst.k=='found'&&hh.dst.i==i)el.classList.add('hintdst');if(top&&CONFIG.foundationPullback)el.dataset.n=JSON.stringify({t:'found',f:i});
     if(sel&&canFound(i))el.classList.add('ok');
     el.onclick=()=>tap({t:'found',f:i});T.appendChild(el);
   });
 }
 function render(){
   const VH=innerHeight||800,wrap=$('wrap'),GAP=5,N=CONFIG.columns;
+  if(!(drag&&drag.go))killGhosts();
   buildTop();
-  const CL=$('cols');CL.innerHTML='';
+  const CL=$('cols');CL.innerHTML='';const hs=curHint();
   // choose a card size so the longest column keeps readable rank strips without scrolling
   let wm=Math.min(720,innerWidth||720),w,h,upB,sc=1;
   for(let it=0;it<14;it++){
@@ -206,29 +241,77 @@ function render(){
     let y=0,last=0;
     if(!a.length){const s=slotEl();s.style.top='0';el.appendChild(s)}
     a.forEach((card,i)=>{
-      const d=cardEl(card,sel&&sel.t=='col'&&sel.c==c&&i>=sel.i?' sel':'');
+      const d=cardEl(card,(sel&&sel.t=='col'&&sel.c==c&&i>=sel.i?' sel':'')+(hs&&hs.src&&hs.src.t=='col'&&hs.src.c==c&&i>=hs.src.i?' hintsrc':''));
       d.style.top=y+'px';d.dataset.n=JSON.stringify({t:'col',c,i});
       if(i<a.length-1)d.style.setProperty('--rfs',Math.min(norm,Math.max(9,up-4))+'px');
       d.onclick=e=>{e.stopPropagation();tap({t:'col',c,i})};
       el.appendChild(d);last=y;y+=up;
     });
     el.style.height=(a.length?last+h:h)+'px';
-    el.dataset.col=c;if(sel&&colCheck(c)=='ok')el.classList.add('ok');
+    el.dataset.col=c;if(hs&&hs.dst&&hs.dst.k=='col'&&hs.dst.i==c)el.classList.add('hintdst');if(sel){if(colCheck(c)=='ok')el.classList.add('ok');else if(revCheck(c)=='ok')el.classList.add('rev')}
     el.onclick=()=>tap({t:'col',c,i:-1});CL.appendChild(el);
   });
   $('stat').textContent=S.found.reduce((a,f)=>a+f.length,0)+'/52 · '+clicks+' clicks';
   $('undo').disabled=!hist.length||!!autoTimer;$('reset').disabled=!hist.length||!!autoTimer;
   $('auto').hidden=!autoReady();
+  $('hint').disabled=!!autoTimer;
+  const rt=revBest(),RB=$('rev');
+  RB.hidden=rt<0;
+  if(rt>=0)RB.textContent=`⇄ Reverse ${selCards().length} cards onto ${S.cols[rt].length?'column '+(rt+1):'empty column '+(rt+1)}`;
+  updateStuck();
 }
 /* ---------- Drag & drop (taps still work) ---------- */
 let drag=null,ghost=null;
+function killGhosts(){document.querySelectorAll('.ghost').forEach(g=>g.remove());ghost=null}
+// how many more free cells would the selected run need to reach column c?
+function limitMsg(c){
+  const n=selCards().length,toEmpty=!S.cols[c].length;
+  const fr=S.free.filter(x=>!x).length;
+  let ec=S.cols.filter(x=>!x.length).length;if(toEmpty&&ec>0)ec--;
+  const need=Math.max(1,Math.ceil(n/Math.pow(2,ec))-1-fr);
+  return `Moving ${n} cards needs ${need} more free cell${need>1?'s':''} (you have ${fr} empty and ${ec} empty column${ec==1?'':'s'} to help).`;
+}
+// highlight picked cards and legal targets WITHOUT rebuilding the board, so the pressed card stays in the DOM and keeps receiving pointer events
+function markDrag(){
+  document.querySelectorAll('.card[data-n]').forEach(el=>{
+    const n=JSON.parse(el.dataset.n);
+    el.classList.toggle('sel',sameSel(n,sel)||(n.t=='col'&&sel.t=='col'&&n.c==sel.c&&n.i>=sel.i));
+  });
+  document.querySelectorAll('[data-col]').forEach(el=>{const c=+el.dataset.col,ok=colCheck(c)=='ok';el.classList.toggle('ok',ok);el.classList.toggle('rev',!ok&&revCheck(c)=='ok')});
+  document.querySelectorAll('[data-free]').forEach(el=>el.classList.toggle('ok',canFree(+el.dataset.free)));
+  document.querySelectorAll('[data-found]').forEach(el=>el.classList.toggle('ok',canFound(+el.dataset.found)));
+}
+/* ----- forgiving drop targeting: pick the target the dragged cards overlap most (columns extend down to the bottom of the screen) ----- */
+function dropRect(el,kind){
+  const r=el.getBoundingClientRect();
+  return kind=='col'?{l:r.left-3,r:r.right+3,t:r.top-8,b:Math.max(r.bottom,innerHeight)}:{l:r.left-6,r:r.right+6,t:r.top-6,b:r.bottom+6};
+}
+function legalDrop(kind,i){return kind=='col'?(colCheck(i)=='ok'||revCheck(i)=='ok'):kind=='free'?canFree(i):canFound(i)}
+function pickTarget(x,y,dr=drag){
+  if(!dr||!dr.go)return null;
+  const gl=x-dr.ox,gt=y-dr.oy,gw=dr.w,gh=dr.w*1.4,ga=gw*gh,cands=[];
+  document.querySelectorAll('[data-col],[data-free],[data-found]').forEach(el=>{
+    const kind=el.dataset.col!==undefined?'col':el.dataset.free!==undefined?'free':'found',i=+el.dataset[kind];
+    const r=dropRect(el,kind);
+    const ow=Math.min(gl+gw,r.r)-Math.max(gl,r.l),oh=Math.min(gt+gh,r.b)-Math.max(gt,r.t);
+    let s=ow>0&&oh>0?ow*oh:0;
+    if(x>=r.l&&x<=r.r&&y>=r.t&&y<=r.b)s+=ga*.5;
+    if(s>0)cands.push({kind,i,el,s,legal:legalDrop(kind,i)});
+  });
+  if(!cands.length)return null;
+  cands.sort((a,b)=>b.s-a.s);
+  const best=cands[0];
+  if(!best.legal){const alt=cands.find(c=>c.legal&&c.s>=best.s*.35);if(alt)return alt}
+  return best;
+}
 function validStart(n){
-  if(n.t=='col')return Rules.validRun(S.cols[n.c].slice(n.i));
+  if(n.t=='col')return pickable(n.c,n.i);
   if(n.t=='free')return !!S.free[n.k];
   return CONFIG.foundationPullback&&S.found[n.f].length>0;
 }
 document.addEventListener('pointerdown',e=>{
   if(e.button>0||autoTimer)return;
+  killGhosts();
   const el=e.target.closest('.card[data-n]');if(!el)return;
   const n=JSON.parse(el.dataset.n);if(!validStart(n))return;
   const r=el.getBoundingClientRect();
@@ -240,32 +323,107 @@ document.addEventListener('pointermove',e=>{
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
     drag.go=true;sel=drag.n;
     try{document.body.setPointerCapture(e.pointerId)}catch(_){}
+    killGhosts();
     ghost=document.createElement('div');ghost.className='ghost';ghost.style.width=drag.w+'px';
     const step=Math.max(16,Math.min(curUp,drag.w*.4));
     selCards().forEach((c,k)=>{const d=cardEl(c);d.style.top=k*step+'px';ghost.appendChild(d)});
-    document.body.appendChild(ghost);render();
+    document.body.appendChild(ghost);markDrag();
   }
-  ghost.style.left=(e.clientX-drag.ox)+'px';ghost.style.top=(e.clientY-drag.oy)+'px';
+  if(ghost){ghost.style.left=(e.clientX-drag.ox)+'px';ghost.style.top=(e.clientY-drag.oy)+'px'}
+  document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+  const pt=pickTarget(e.clientX,e.clientY);
+  if(pt&&pt.legal)pt.el.classList.add('drop');
 });
 function endDrag(e,cancel){
   if(!drag)return;
   const d=drag;drag=null;
   if(!d.go)return;
-  if(ghost){ghost.remove();ghost=null}
+  killGhosts();
   suppress=true;setTimeout(()=>suppress=false,60);
-  let ok=false,same=false,limit=false;
+  let ok=false,same=false,limit='',rev=false,revN=0;
   if(!cancel){
-    const t=document.elementFromPoint(e.clientX,e.clientY);
-    const col=t&&t.closest('[data-col]'),fr=t&&t.closest('[data-free]'),fd=t&&t.closest('[data-found]');
-    if(col){const c=+col.dataset.col;same=d.n.t=='col'&&d.n.c==c;limit=colCheck(c)=='limit';ok=tryDrop('col',c)}
-    else if(fr)ok=tryDrop('free',+fr.dataset.free);
-    else if(fd)ok=tryDrop('found',+fd.dataset.found);
+    const tg=pickTarget(e.clientX,e.clientY,d);
+    if(tg&&tg.kind=='col'){const c=tg.i;same=d.n.t=='col'&&d.n.c==c;if(colCheck(c)=='limit')limit=limitMsg(c);ok=tryDrop('col',c);
+      if(!ok&&revCheck(c)=='ok'){revN=selCards().length;ok=tryReverse(c);rev=ok}}
+    else if(tg&&tg.kind=='free')ok=tryDrop('free',tg.i);
+    else if(tg&&tg.kind=='found')ok=tryDrop('found',tg.i);
   }
-  if(!ok){sel=null;if(!cancel&&!same)flash(limit?'Not enough free cells or empty columns for that many cards':"Can't move there")}
+  if(!ok){sel=null;if(!cancel&&!same)flash(limit||"Can't move there",limit?3800:1600)}
+  if(ok&&rev)flash(`Moved ${revN} cards in reverse (order flipped).`,2200);
   finish();
 }
 addEventListener('pointerup',e=>endDrag(e,false));
 addEventListener('pointercancel',e=>endDrag(e,true));
+// safety nets so a drag can never get stuck with a ghost card left on screen
+document.addEventListener('lostpointercapture',e=>{if(e.target===document.body)endDrag(e,true)});
+addEventListener('blur',()=>endDrag({},true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endDrag({},true)});
+/* ---------- Hints & stuck detection ---------- */
+let stamp=0,hint=null,wasStuck=false;
+const curHint=()=>hint&&hint.stamp==stamp?hint:null;
+const nm=c=>L[c.r]+SUITS[c.suit].sym;
+// every legal move in the current position (sel is borrowed temporarily and restored)
+function legalMoves(){
+  const saved=sel,out=[],sources=[];
+  const emptyFree=S.free.findIndex(x=>!x);
+  S.cols.forEach((col,c)=>col.forEach((_,i)=>{if(pickable(c,i))sources.push({t:'col',c,i})}));
+  S.free.forEach((x,k)=>{if(x)sources.push({t:'free',k})});
+  for(const s of sources){
+    sel=s;
+    const n=selCards().length;
+    S.found.forEach((_,f)=>{if(canFound(f))out.push({src:s,dst:{k:'found',i:f},n,score:0})});
+    S.cols.forEach((col,c)=>{
+      const cc=colCheck(c);
+      if(cc!='ok'){if(cc=='no'&&revCheck(c)=='ok')out.push({src:s,dst:{k:'col',i:c},n,rev:true,score:4});return}
+      if(s.t=='col'&&s.i==0&&!col.length)return; // moving a whole column into an empty one changes nothing
+      out.push({src:s,dst:{k:'col',i:c},n,score:s.t=='free'?1:col.length?2:3});
+    });
+    if(s.t=='col'&&emptyFree>=0&&canFree(emptyFree))out.push({src:s,dst:{k:'free',i:emptyFree},n:1,score:5});
+  }
+  sel=saved;return out;
+}
+function hintMoves(){
+  const best=new Map();
+  for(const m of legalMoves()){
+    const key=(m.src.t=='col'?'c'+m.src.c:'f'+m.src.k)+'>'+m.dst.k+(m.dst.k=='col'&&!S.cols[m.dst.i].length?'E':m.dst.i)+(m.rev?'R':'');
+    const o=best.get(key);
+    if(!o||m.score<o.score||(m.score==o.score&&m.n>o.n))best.set(key,m);
+  }
+  return [...best.values()].sort((a,b)=>a.score-b.score||b.n-a.n);
+}
+function hintText(m,k,total){
+  const cs=selCards(m.src);
+  const what=cs.length>1?`${nm(cs[0])}…${nm(cs[cs.length-1])} (${cs.length} cards)`:nm(cs[0]);
+  const where=m.dst.k=='found'?'its foundation':m.dst.k=='free'?'a free cell':(S.cols[m.dst.i].length?`column ${m.dst.i+1}`:`empty column ${m.dst.i+1}`);
+  return `Hint ${k+1}/${total}: move ${what}${m.src.t=='free'?' from its free cell':''} to ${where}${m.rev?' in reverse':''}.`;
+}
+function isStuck(){
+  if(autoTimer||!S||foundTotal()>=52||autoReady())return false;
+  return legalMoves().length==0;
+}
+function updateStuck(){
+  const st=isStuck();
+  $('stuck').hidden=!st;
+  if(st){
+    $('stuckTxt').textContent='🚫 No legal moves left.';
+    if(!wasStuck){document.body.classList.add('flashing');setTimeout(()=>document.body.classList.remove('flashing'),1800)}
+  }
+  wasStuck=st;
+}
+$('hint').onclick=()=>{
+  if(autoTimer)return;
+  const list=hintMoves();
+  if(!list.length){hint=null;flash(isStuck()?'No legal moves left. Try Undo or Reset.':'No moves available.',3200);render();return}
+  const h=curHint(),k=h?(h.k+1)%list.length:0;
+  hint={...list[k],k,stamp};sel=null;
+  flash(hintText(list[k],k,list.length),4500);render();
+};
+$('stuckUndo').onclick=undo;
+$('rev').onclick=()=>{
+  const t=revBest();if(t<0)return;
+  const k=selCards().length;tryReverse(t);
+  flash(`Moved ${k} cards in reverse (order flipped).`,2200);finish();
+};
 /* ---------- Auto Complete ---------- */
 // Available once every column is in descending order (largest on top, smallest at the bottom).
 // From there the lowest remaining card is always reachable, so everything can go to the foundations.
@@ -297,7 +455,7 @@ $('undo').onclick=undo;
 let rArmed=0,nArmed=0;
 $('reset').onclick=()=>{
   if(!hist.length||autoTimer)return;
-  if(rArmed){rArmed=0;$('reset').textContent='Reset';S=JSON.parse(initial);sel=null;hist=[];clicks=0;$('msg').textContent='';render();return}
+  if(rArmed){rArmed=0;$('reset').textContent='Reset';S=JSON.parse(initial);sel=null;hist=[];clicks=0;stamp++;$('msg').textContent='';render();return}
   rArmed=1;$('reset').textContent='Sure?';setTimeout(()=>{rArmed=0;$('reset').textContent='Reset'},2000);
 };
 $('new').onclick=()=>{
